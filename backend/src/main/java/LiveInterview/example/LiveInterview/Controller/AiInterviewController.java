@@ -530,7 +530,11 @@ public class AiInterviewController {
     }
 
     @GetMapping("/history")
-    public ResponseEntity<?> getCandidateInterviewHistory(Principal principal) {
+    public ResponseEntity<?> getCandidateInterviewHistory(
+            Principal principal,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
         if (principal == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "User not authenticated"));
         }
@@ -538,22 +542,15 @@ public class AiInterviewController {
         UserEntity user = userRepo.findByEmail(principal.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
 
-        java.util.List<AiInterviewSession> sessions = sessionRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+        int pageSize = (size != null && size > 0 && size <= 100) ? size : 20;
+        if (page != null) {
+            int pageIndex = Math.max(0, page);
+            org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(pageIndex, pageSize);
+            return ResponseEntity.ok(sessionRepository.findHistoryByUserId(user.getId(), pageable));
+        }
 
-        java.util.List<Map<String, Object>> history = sessions.stream().map(session -> {
-            Map<String, Object> map = new HashMap<>();
-            map.put("sessionId", session.getId());
-            map.put("jobTitle", session.getJobTitle() != null ? session.getJobTitle() : (session.getJobRole() != null ? session.getJobRole() : "Software Engineer"));
-            map.put("status", session.getStatus());
-            map.put("startedAt", session.getStartedAt());
-            map.put("endedAt", session.getEndedAt());
-            map.put("durationSeconds", session.getDurationSeconds());
-            map.put("hasFeedback", feedbackRepository.existsBySessionId(session.getId()));
-            map.put("createdAt", session.getCreatedAt());
-            return map;
-        }).collect(java.util.stream.Collectors.toList());
-
-        return ResponseEntity.ok(history);
+        org.springframework.data.domain.Pageable defaultPage = org.springframework.data.domain.PageRequest.of(0, 50);
+        return ResponseEntity.ok(sessionRepository.findHistoryByUserId(user.getId(), defaultPage).getContent());
     }
 
     @GetMapping("/{sessionId}/detail")

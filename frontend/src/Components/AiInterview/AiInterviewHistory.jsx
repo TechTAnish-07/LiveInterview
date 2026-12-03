@@ -7,16 +7,30 @@ export default function AiInterviewHistory() {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const PAGE_SIZE = 20;
 
-  const fetchHistory = async () => {
+  const fetchHistory = async (targetPage = page) => {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.get("/api/ai-interview/history");
-      if (res.status === 200 && Array.isArray(res.data)) {
-        setSessions(res.data);
+      const res = await api.get(`/api/ai-interview/history?page=${targetPage}&size=${PAGE_SIZE}`);
+      if (res.status === 200 && res.data) {
+        if (Array.isArray(res.data)) {
+          setSessions(res.data);
+          setTotalPages(1);
+          setTotalElements(res.data.length);
+        } else {
+          setSessions(res.data.content || []);
+          setTotalPages(res.data.totalPages || 0);
+          setTotalElements(res.data.totalElements ?? (res.data.content?.length || 0));
+        }
       } else {
         setSessions([]);
+        setTotalPages(0);
+        setTotalElements(0);
       }
     } catch (err) {
       console.error("Error fetching AI interview history:", err);
@@ -27,8 +41,8 @@ export default function AiInterviewHistory() {
   };
 
   useEffect(() => {
-    fetchHistory();
-  }, []);
+    fetchHistory(page);
+  }, [page]);
 
   const formatDuration = (seconds) => {
     if (seconds === null || seconds === undefined || seconds < 0) return "N/A";
@@ -111,7 +125,7 @@ export default function AiInterviewHistory() {
 
           <div className="flex items-center gap-3 self-start md:self-auto">
             <button
-              onClick={fetchHistory}
+              onClick={() => fetchHistory(page)}
               disabled={loading}
               className="p-2.5 bg-[#f2f4f6] hover:bg-[#e0e3e5] text-[#191c1e] rounded-xl text-xs font-semibold transition-all border border-[#c8c5d0] cursor-pointer"
               title="Refresh History"
@@ -179,7 +193,7 @@ export default function AiInterviewHistory() {
             <div className="p-5 border-b border-[#e0e3e5] flex items-center justify-between">
               <h2 className="text-base font-bold text-[#070235]">Past Interview Evaluations</h2>
               <span className="text-xs font-mono font-semibold bg-[#f2f4f6] px-3 py-1 rounded-full text-[#47464f]">
-                {sessions.length} Total {sessions.length === 1 ? "Session" : "Sessions"}
+                {totalElements} Total {totalElements === 1 ? "Session" : "Sessions"}
               </span>
             </div>
 
@@ -230,6 +244,30 @@ export default function AiInterviewHistory() {
                 </div>
               ))}
             </div>
+
+            {totalPages > 1 && (
+              <div className="px-6 py-4 border-t border-[#e0e3e5] bg-[#f7f9fb] flex items-center justify-between text-xs">
+                <span className="text-[#47464f] font-mono">
+                  Page {page + 1} of {totalPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0 || loading}
+                    className="px-3 py-1.5 bg-white border border-[#c8c5d0] rounded-lg font-semibold text-[#191c1e] hover:bg-[#f2f4f6] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                    disabled={page >= totalPages - 1 || loading}
+                    className="px-3 py-1.5 bg-white border border-[#c8c5d0] rounded-lg font-semibold text-[#191c1e] hover:bg-[#f2f4f6] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

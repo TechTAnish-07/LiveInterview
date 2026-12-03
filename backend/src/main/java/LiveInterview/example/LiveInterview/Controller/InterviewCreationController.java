@@ -32,9 +32,21 @@ public class InterviewCreationController {
         return ResponseEntity.ok(response);
     }
     @GetMapping("/schedule")
-    public ResponseEntity<List<InterviewScheduleResponse>> getSchedule(Principal principal) {
-        List<InterviewScheduleResponse> responses = interviewCreationService.getInterviews();
-        return ResponseEntity.ok(responses);
+    public ResponseEntity<?> getSchedule(
+            Principal principal,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
+        String hrEmail = principal.getName();
+        if (page != null) {
+            int pageIndex = Math.max(0, page);
+            int pageSize = (size != null && size > 0 && size <= 100) ? size : 20;
+            return ResponseEntity.ok(interviewCreationService.getInterviews(
+                    hrEmail,
+                    org.springframework.data.domain.PageRequest.of(pageIndex, pageSize)
+            ));
+        }
+        return ResponseEntity.ok(interviewCreationService.getInterviews(hrEmail));
     }
 
     @PutMapping("/interview/{interviewId}/end")

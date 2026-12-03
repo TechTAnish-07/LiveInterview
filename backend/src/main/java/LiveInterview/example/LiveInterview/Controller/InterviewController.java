@@ -52,10 +52,21 @@ public class InterviewController {
         }
     }
     @GetMapping("/candidate/my-interviews")
-    public ResponseEntity<List<ScheduleResponseDTO>> getMyInterviews(
-            Principal principal) {
-
+    public ResponseEntity<?> getMyInterviews(
+            Principal principal,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
         String email = principal.getName();
+
+        if (page != null) {
+            int pageIndex = Math.max(0, page);
+            int pageSize = (size != null && size > 0 && size <= 100) ? size : 20;
+            return ResponseEntity.ok(interviewService.getInterviewByCandidate(
+                    email,
+                    org.springframework.data.domain.PageRequest.of(pageIndex, pageSize)
+            ));
+        }
 
         List<ScheduleResponseDTO> interviews =
                 interviewService.getInterviewByCandidate(email);
