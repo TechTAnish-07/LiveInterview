@@ -16,7 +16,7 @@ export default function KnowledgeBasePage() {
     } catch (err) {
       setLoadError(
         err.response?.data?.detail ||
-          "Could not reach the RAG service. Make sure InterviewAgent is running on port 8000."
+        "Could not reach the RAG service. Make sure InterviewAgent is running."
       );
     }
   }, []);
