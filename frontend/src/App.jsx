@@ -27,6 +27,7 @@ const AiInterviewRoom = lazy(() => import("./Components/AiInterview/AiInterviewR
 const AiInterviewHistory = lazy(() => import("./Components/AiInterview/AiInterviewHistory"));
 const AiInterviewDetail = lazy(() => import("./Components/AiInterview/AiInterviewDetail"));
 const DsaTrackerPage = lazy(() => import("./pages/DsaTracker/DsaTrackerPage"));
+const KnowledgeBasePage = lazy(() => import("./Components/KnowledgeBase/KnowledgeBasePage"));
 
 const router = createBrowserRouter([
   {
@@ -37,6 +38,7 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: "login", element: <Login /> },
       { path: "practice", element: <Practice /> },
+      { path: "kb", element: <KnowledgeBasePage /> },
       { path: "dsa-tracker", element: <DsaTrackerPage /> },
       { path: "dsa-tracker/revision", element: <DsaTrackerPage /> },
       { path: "interview/:id", element: <InterviewRoom /> },
