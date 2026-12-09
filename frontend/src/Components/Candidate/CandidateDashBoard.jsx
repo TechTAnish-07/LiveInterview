@@ -9,31 +9,72 @@ const CandidateDashBoard = () => {
   const [copiedId, setCopiedId] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Gemini API Key (persisted per session via sessionStorage)
+  // Gemini API Key (persisted securely per-user on backend + sessionStorage cache)
   const [geminiKey, setGeminiKey] = useState(() => sessionStorage.getItem("candidate_llm_key") || "");
+  const [serverHasKey, setServerHasKey] = useState(false);
+  const [serverMaskedKey, setServerMaskedKey] = useState("");
+  const [savingKey, setSavingKey] = useState(false);
+  const [keyError, setKeyError] = useState(null);
   const [keyInput, setKeyInput] = useState("");
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [showKeyValue, setShowKeyValue] = useState(false);
 
-  const keySaved = !!geminiKey.trim();
+  const keySaved = !!geminiKey.trim() || serverHasKey;
 
-  const saveKey = () => {
+  const saveKey = async () => {
     const trimmed = keyInput.trim();
     if (trimmed.length < 10) return;
-    sessionStorage.setItem("candidate_llm_key", trimmed);
-    setGeminiKey(trimmed);
-    setKeyInput("");
-    setShowKeyInput(false);
-    setShowKeyValue(false);
+    try {
+      setSavingKey(true);
+      setKeyError(null);
+      const res = await api.put("/api/user/llm-key", { apiKey: trimmed });
+      sessionStorage.setItem("candidate_llm_key", trimmed);
+      setGeminiKey(trimmed);
+      setServerHasKey(true);
+      setServerMaskedKey(res.data?.maskedKey || "");
+      setKeyInput("");
+      setShowKeyInput(false);
+      setShowKeyValue(false);
+    } catch (err) {
+      setKeyError(err.response?.data?.message || "Failed to save API key to your account.");
+    } finally {
+      setSavingKey(false);
+    }
   };
 
-  const clearKey = () => {
-    sessionStorage.removeItem("candidate_llm_key");
-    setGeminiKey("");
-    setKeyInput("");
-    setShowKeyInput(false);
-    setShowKeyValue(false);
+  const clearKey = async () => {
+    try {
+      setSavingKey(true);
+      setKeyError(null);
+      await api.delete("/api/user/llm-key");
+      sessionStorage.removeItem("candidate_llm_key");
+      setGeminiKey("");
+      setServerHasKey(false);
+      setServerMaskedKey("");
+      setKeyInput("");
+      setShowKeyInput(false);
+      setShowKeyValue(false);
+    } catch (err) {
+      setKeyError(err.response?.data?.message || "Failed to remove API key.");
+    } finally {
+      setSavingKey(false);
+    }
   };
+
+  useEffect(() => {
+    const fetchKeyStatus = async () => {
+      try {
+        const res = await api.get("/api/user/llm-key");
+        if (res.data?.hasKey) {
+          setServerHasKey(true);
+          setServerMaskedKey(res.data.maskedKey || "••••••••••••");
+        }
+      } catch (err) {
+        console.error("Error fetching LLM key status:", err);
+      }
+    };
+    fetchKeyStatus();
+  }, []);
 
   useEffect(() => {
     const fetchInterviews = async () => {
@@ -200,7 +241,7 @@ const CandidateDashBoard = () => {
               <Key className="w-5 h-5 text-[#0058be]" />
               <div>
                 <h2 className="text-base font-bold text-[#070235]">Gemini API Key</h2>
-                <p className="text-[11px] text-[#787680] mt-0.5">Used by the AI Mock Interviewer for the duration of your session</p>
+                <p className="text-[11px] text-[#787680] mt-0.5">Encrypted and saved to your account for all AI features</p>
               </div>
             </div>
             {keySaved && (
@@ -216,15 +257,19 @@ const CandidateDashBoard = () => {
               <div className="flex-1 flex items-center gap-2 bg-[#f7f9fb] border border-[#e0e3e5] rounded-xl px-4 py-2.5">
                 <Key className="w-3.5 h-3.5 text-[#787680] shrink-0" />
                 <span className="text-xs font-mono text-[#47464f] truncate">
-                  {showKeyValue ? geminiKey : geminiKey.slice(0, 8) + "•".repeat(Math.min(geminiKey.length - 8, 24))}
+                  {showKeyValue && geminiKey
+                    ? geminiKey
+                    : (serverMaskedKey || (geminiKey ? geminiKey.slice(0, 8) + "•".repeat(Math.min(geminiKey.length - 8, 24)) : "••••••••••••"))}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShowKeyValue((v) => !v)}
-                  className="ml-auto text-[#787680] hover:text-[#070235] cursor-pointer shrink-0"
-                >
-                  {showKeyValue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                </button>
+                {geminiKey && (
+                  <button
+                    type="button"
+                    onClick={() => setShowKeyValue((v) => !v)}
+                    className="ml-auto text-[#787680] hover:text-[#070235] cursor-pointer shrink-0"
+                  >
+                    {showKeyValue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                )}
               </div>
               <button
                 onClick={() => { setShowKeyInput(true); setKeyInput(""); }}
@@ -255,7 +300,7 @@ const CandidateDashBoard = () => {
                 />
                 <button
                   onClick={saveKey}
-                  disabled={keyInput.trim().length < 10}
+                  disabled={keyInput.trim().length < 10 || savingKey}
                   className="px-4 py-2.5 bg-[#0058be] hover:bg-[#2170e4] disabled:opacity-50 text-white rounded-xl text-xs font-semibold cursor-pointer transition-all"
                 >
                   Save Key
@@ -270,7 +315,7 @@ const CandidateDashBoard = () => {
               <div className="flex items-start gap-2 px-3 py-2.5 bg-[#f7f9fb] border border-[#e0e3e5] rounded-xl">
                 <Shield className="w-3.5 h-3.5 text-[#1a8754] shrink-0 mt-0.5" />
                 <p className="text-[10px] text-[#47464f] leading-relaxed">
-                  <span className="font-bold text-[#070235]">Privacy:</span> Your key is stored only in your browser session memory and is <span className="font-semibold">never saved to our servers</span>. It will be cleared automatically when you close this tab.
+                  <span className="font-bold text-[#070235]">Security:</span> Your key is <span className="font-semibold">AES-256 encrypted</span> and saved to your account so you don&apos;t have to re-enter it across sessions. You can update or remove it anytime.
                 </p>
               </div>
 
@@ -284,6 +329,9 @@ const CandidateDashBoard = () => {
                 Get a free Gemini API key from Google AI Studio
               </a>
             </div>
+          )}
+          {keyError && (
+            <p className="mt-2 text-xs text-[#ba1a1a] font-medium">{keyError}</p>
           )}
         </div>
 

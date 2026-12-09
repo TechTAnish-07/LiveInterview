@@ -2,6 +2,10 @@ server:
   port: ${PORT:8080}
 
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:backend/.env[.properties]
   application:
     name: ${SPRING_APP_NAME:LiveInterview}
 

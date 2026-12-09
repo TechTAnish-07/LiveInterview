@@ -40,6 +40,9 @@ public class UserEntity implements UserDetails {
    @Column(nullable = false)
    private LocalDateTime createdDate;
 
+   @Column(name = "encrypted_llm_api_key", columnDefinition = "TEXT")
+   private String encryptedLlmApiKey;
+
    public UserEntity() {
       // required by JPA
    }

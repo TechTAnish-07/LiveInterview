@@ -8,6 +8,7 @@ import LiveInterview.example.LiveInterview.Repository.AiFeedbackRepository;
 import LiveInterview.example.LiveInterview.Repository.AiInterviewSessionRepository;
 import LiveInterview.example.LiveInterview.Repository.ResumeRepository;
 import LiveInterview.example.LiveInterview.Repository.UserRepo;
+import LiveInterview.example.LiveInterview.Service.LlmKeyEncryptionService;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import io.livekit.server.RoomServiceClient;
@@ -43,6 +44,7 @@ public class AiInterviewController {
     private final UserRepo userRepo;
     private final RoomServiceClient roomServiceClient;
     private final WebClient webClient;
+    private final LlmKeyEncryptionService llmKeyEncryptionService;
 
     @Value("${livekit.api.key}")
     private String livekitApiKey;
@@ -77,6 +79,21 @@ public class AiInterviewController {
             WebClient.Builder webClientBuilder,
             @Value("${resume.normalization.service.url:http://localhost:8000}") String resumeNormalizationServiceUrl
     ) {
+        this(sessionRepository, feedbackRepository, resumeRepository, userRepo,
+                roomServiceClient, webClientBuilder, resumeNormalizationServiceUrl, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AiInterviewController(
+            AiInterviewSessionRepository sessionRepository,
+            AiFeedbackRepository feedbackRepository,
+            ResumeRepository resumeRepository,
+            UserRepo userRepo,
+            RoomServiceClient roomServiceClient,
+            WebClient.Builder webClientBuilder,
+            @Value("${resume.normalization.service.url:http://localhost:8000}") String resumeNormalizationServiceUrl,
+            LlmKeyEncryptionService llmKeyEncryptionService
+    ) {
         this.sessionRepository = sessionRepository;
         this.feedbackRepository = feedbackRepository;
         this.resumeRepository = resumeRepository;
@@ -84,6 +101,20 @@ public class AiInterviewController {
         this.roomServiceClient = roomServiceClient;
         this.resumeNormalizationServiceUrl = resumeNormalizationServiceUrl;
         this.webClient = webClientBuilder.baseUrl(resumeNormalizationServiceUrl).build();
+        this.llmKeyEncryptionService = llmKeyEncryptionService;
+    }
+
+    private String resolveEffectiveLlmKey(String headerKey, UserEntity user) {
+        if (headerKey != null && !headerKey.isBlank()) {
+            return headerKey.trim();
+        }
+        if (user != null && llmKeyEncryptionService != null && user.getEncryptedLlmApiKey() != null) {
+            String saved = llmKeyEncryptionService.decrypt(user.getEncryptedLlmApiKey());
+            if (saved != null && !saved.isBlank()) {
+                return saved.trim();
+            }
+        }
+        return null;
     }
 
     @PostMapping("/check-eligibility")
@@ -159,8 +190,9 @@ public class AiInterviewController {
                 reqSpec.header("X-Internal-Api-Key", internalApiKey.trim());
             }
 
-            if (candidateLlmKey != null && !candidateLlmKey.isBlank()) {
-                reqSpec.header("X-Candidate-Llm-Key", candidateLlmKey.trim());
+            String effectiveLlmKey = resolveEffectiveLlmKey(candidateLlmKey, user);
+            if (effectiveLlmKey != null) {
+                reqSpec.header("X-Candidate-Llm-Key", effectiveLlmKey);
             }
 
             Map<?, ?> response = reqSpec
@@ -176,9 +208,18 @@ public class AiInterviewController {
             }
         } catch (org.springframework.web.reactive.function.client.WebClientResponseException e) {
             logger.warn("Relevance check service call returned error {}: {}", e.getStatusCode(), e.getMessage());
-            if (e.getStatusCode().value() == 401 || e.getStatusCode().value() == 403 || e.getStatusCode().value() == 429) {
+            int statusCode = e.getStatusCode().value();
+            if (statusCode == 429 || statusCode == 402) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of(
+                        "errorCode", "LLM_KEY_EXHAUSTED",
+                        "message", "Your LLM API key quota has been exhausted (rate limit or billing quota exceeded). Please update your API key or check your provider quota.",
+                        "relevant", false
+                ));
+            }
+            if (statusCode == 401 || statusCode == 403) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                        "message", "Your LLM API key was rejected by the AI provider — please verify that it is active, valid, and has sufficient quota.",
+                        "errorCode", "LLM_KEY_INVALID",
+                        "message", "Your LLM API key is invalid or unauthorized. Please verify that your API key is active and correct.",
                         "relevant", false
                 ));
             }
@@ -200,15 +241,17 @@ public class AiInterviewController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "User not authenticated"));
         }
 
-        boolean hasCandidateKey = candidateLlmKey != null && !candidateLlmKey.isBlank();
+        UserEntity user = userRepo.findByEmail(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+
+        String effectiveLlmKey = resolveEffectiveLlmKey(candidateLlmKey, user);
+        boolean hasCandidateKey = effectiveLlmKey != null && !effectiveLlmKey.isBlank();
         if (!hasCandidateKey && !allowServerKeyFallback) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                    "errorCode", "LLM_KEY_MISSING",
                     "message", "Candidate LLM API key is required. Please provide your own OpenAI, Gemini, or Groq API key to start the interview session."
             ));
         }
-
-        UserEntity user = userRepo.findByEmail(principal.getName())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
 
         Long userId = user.getId();
         String roomName = "ai-interview-" + UUID.randomUUID();
@@ -237,11 +280,11 @@ public class AiInterviewController {
         AiInterviewSession savedSession = sessionRepository.save(session);
 
         if (hasCandidateKey) {
-            sessionLlmKeys.put(savedSession.getId(), candidateLlmKey.trim());
+            sessionLlmKeys.put(savedSession.getId(), effectiveLlmKey);
         }
 
         // Explicitly dispatch Python Voice Agent to LiveKit server for this room with pre-packaged context
-        dispatchAgentToRoom(roomName, savedSession.getId(), user.getName(), jobTitle, latestResume.orElse(null), candidateLlmKey);
+        dispatchAgentToRoom(roomName, savedSession.getId(), user.getName(), jobTitle, latestResume.orElse(null), effectiveLlmKey);
 
         // 1. Build RoomAgentDispatch and RoomConfiguration
         String agentName = "interview-agent";
