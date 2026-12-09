@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthProvider";
-import { Terminal, LogOut, User, Code, Calendar, LayoutDashboard, Menu, X, CheckSquare } from "lucide-react";
+import { Terminal, LogOut, User, Code, Calendar, LayoutDashboard, Menu, X, CheckSquare, BookOpen } from "lucide-react";
 
 const Navbar = () => {
   const { user, role, clearAuth, isAuthenticated } = useAuth();
@@ -77,6 +77,19 @@ const Navbar = () => {
           >
             <CheckSquare className="w-3.5 h-3.5 text-indigo-600" />
             DSA Tracker
+          </NavLink>
+
+          <NavLink
+            to="/kb"
+            className={({ isActive }) =>
+              `px-4 py-1.5 rounded-lg text-xs font-medium font-sans transition-all flex items-center gap-1.5 ${isActive
+                ? "bg-white text-[#070235] shadow-xs font-semibold"
+                : "text-[#47464f] hover:text-[#070235] hover:bg-white/50"
+              }`
+            }
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[#0058be]" />
+            Knowledge Base
           </NavLink>
 
           {isLoggedIn && role === "ADMIN" && (
@@ -253,6 +266,18 @@ const Navbar = () => {
           >
             <CheckSquare className="w-4 h-4 text-indigo-500" />
             DSA Tracker
+          </NavLink>
+
+          <NavLink
+            to="/kb"
+            onClick={() => setMobileMenuOpen(false)}
+            className={({ isActive }) =>
+              `px-3 py-2 rounded-lg font-medium flex items-center gap-2 ${isActive ? "bg-[#070235] text-white font-semibold" : "text-[#47464f] hover:bg-slate-100"
+              }`
+            }
+          >
+            <BookOpen className="w-4 h-4 text-[#0058be]" />
+            Knowledge Base
           </NavLink>
 
           {isLoggedIn && role === "ADMIN" && (

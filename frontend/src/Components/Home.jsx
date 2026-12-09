@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthProvider";
-import { ArrowRight, Video, Code, ShieldCheck, Calendar, Sparkles, CheckCircle2, User, Play, Award, Terminal } from "lucide-react";
+import { ArrowRight, Video, Code, ShieldCheck, Calendar, Sparkles, CheckCircle2, User, Play, Award, Terminal, BookOpen } from "lucide-react";
 
 const Home = () => {
   const navigate = useNavigate();
@@ -372,6 +372,47 @@ const Home = () => {
                 className="w-full py-3 bg-[#070235] hover:bg-[#1e1b4b] text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all shadow-xs group/btn cursor-pointer"
               >
                 <span>View Evaluation Metrics</span>
+                <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+              </button>
+            </div>
+
+            {/* Track 5: RAG Knowledge Base Q&A */}
+            <div className="md:col-span-2 p-7 rounded-3xl bg-[#f7f9fb] border border-[#e0e3e5] hover:border-[#0058be] hover:shadow-xl transition-all flex flex-col md:flex-row md:items-center justify-between gap-6 group">
+              <div className="space-y-3 max-w-2xl">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-[#0058be] text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform shrink-0">
+                    <BookOpen className="w-6 h-6 text-[#89f5e7]" />
+                  </div>
+                  <span className="px-3 py-1 bg-[#d8e2ff] text-[#0058be] rounded-full text-[11px] font-mono font-bold uppercase">
+                    Track 05 • RAG Knowledge Base
+                  </span>
+                </div>
+
+                <h3 className="text-xl font-bold text-[#070235]">
+                  Upload Study Notes &amp; Ask Grounded Questions
+                </h3>
+                <p className="text-xs text-[#47464f] leading-relaxed">
+                  Paste your notes or upload PDFs/Markdown files to chunk, embed, and index them locally. Ask questions and get answers strictly grounded in your material with clickable [n] citations, MMR + cross-encoder reranking, and per-stage latency/cost stats — no login required.
+                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  <span className="px-2.5 py-1 bg-white border border-[#c8c5d0] rounded-lg text-[10px] font-mono text-[#191c1e]">
+                    PDF / Text Ingest
+                  </span>
+                  <span className="px-2.5 py-1 bg-white border border-[#c8c5d0] rounded-lg text-[10px] font-mono text-[#191c1e]">
+                    MMR + Rerank
+                  </span>
+                  <span className="px-2.5 py-1 bg-white border border-[#c8c5d0] rounded-lg text-[10px] font-mono text-[#191c1e]">
+                    Inline [n] Citations
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={() => navigate("/kb")}
+                className="px-6 py-3.5 bg-[#0058be] hover:bg-[#2170e4] text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all shadow-xs group/btn cursor-pointer shrink-0"
+              >
+                <span>Open Knowledge Base</span>
                 <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
               </button>
             </div>
