@@ -1,6 +1,10 @@
 package LiveInterview.example.LiveInterview.Repository;
 
+import LiveInterview.example.LiveInterview.DTO.InterviewScheduleResponse;
+import LiveInterview.example.LiveInterview.DTO.ScheduleResponseDTO;
 import LiveInterview.example.LiveInterview.Entity.Interview;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -28,6 +32,43 @@ public interface InterviewRepository extends JpaRepository<Interview, Long> {
 
     @Query("SELECT i FROM Interview i WHERE i.candidateEmail = :candidateEmail")
     List<Interview> findByCandidate(@Param("candidateEmail") String candidateEmail);
+
+    @Query("""
+        SELECT new LiveInterview.example.LiveInterview.DTO.ScheduleResponseDTO(
+            i.id,
+            i.hr.email,
+            i.candidateEmail,
+            i.startTime,
+            i.endTime,
+            i.status,
+            i.meetingLink
+        )
+        FROM Interview i
+        WHERE i.candidateEmail = :candidateEmail
+        ORDER BY i.startTime DESC
+    """)
+    Page<ScheduleResponseDTO> findScheduleByCandidateEmail(
+            @Param("candidateEmail") String candidateEmail,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT new LiveInterview.example.LiveInterview.DTO.InterviewScheduleResponse(
+            i.id,
+            i.candidateEmail,
+            i.startTime,
+            i.endTime,
+            i.meetingLink,
+            i.status
+        )
+        FROM Interview i
+        WHERE i.hr.email = :hrEmail
+        ORDER BY i.startTime DESC
+    """)
+    Page<InterviewScheduleResponse> findScheduleByHrEmail(
+            @Param("hrEmail") String hrEmail,
+            Pageable pageable
+    );
 
     long countByStatus(LiveInterview.example.LiveInterview.DTO.InterviewStatus status);
 }

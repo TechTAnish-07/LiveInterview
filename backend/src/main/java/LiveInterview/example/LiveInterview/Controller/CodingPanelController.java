@@ -1,9 +1,9 @@
 package LiveInterview.example.LiveInterview.Controller;
 
 import LiveInterview.example.LiveInterview.DTO.*;
-
 import LiveInterview.example.LiveInterview.Service.InterviewService;
 import LiveInterview.example.LiveInterview.Service.Judge0LiveService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -15,17 +15,11 @@ import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/coding")
+@RequiredArgsConstructor
 public class CodingPanelController {
     private final InterviewService interviewService;
     private final Judge0LiveService judge0LiveService;
-    private  SimpMessagingTemplate messagingTemplate;
-    public CodingPanelController(InterviewService interviewService,
-                                  Judge0LiveService judge0LiveService
-
-                                 ) {
-            this.interviewService = interviewService;
-            this.judge0LiveService = judge0LiveService;
-    }
+    private final SimpMessagingTemplate messagingTemplate;
 
     @MessageMapping("/interview/{interviewId}/question")
     @SendTo("/topic/interview/{interviewId}/question")

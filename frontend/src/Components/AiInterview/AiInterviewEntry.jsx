@@ -17,20 +17,29 @@ export default function AiInterviewEntry() {
   const [relevanceWarning, setRelevanceWarning] = useState(null);
   const [error, setError] = useState(null);
 
-  // Gemini API Key — primary source is sessionStorage set from Candidate Dashboard
+  // Gemini API Key — saved per-user on backend + sessionStorage cache
   const [llmApiKey, setLlmApiKey] = useState(() => sessionStorage.getItem("candidate_llm_key") || "");
+  const [serverHasKey, setServerHasKey] = useState(false);
+  const [serverMaskedKey, setServerMaskedKey] = useState("");
   const [showLocalKeyInput, setShowLocalKeyInput] = useState(false);
   const [localKeyInput, setLocalKeyInput] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [keyTouched, setKeyTouched] = useState(false);
 
   // Only Gemini, only length check — no prefix restriction (key format can change)
-  const keyValid = llmApiKey.trim().length >= 10;
+  const keyValid = llmApiKey.trim().length >= 10 || serverHasKey;
   const localKeyInputValid = localKeyInput.trim().length >= 10;
 
-  const saveLocalKey = () => {
+  const saveLocalKey = async () => {
     const trimmed = localKeyInput.trim();
     if (trimmed.length < 10) { setKeyTouched(true); return; }
+    try {
+      const res = await api.put("/api/user/llm-key", { apiKey: trimmed });
+      setServerHasKey(true);
+      setServerMaskedKey(res.data?.maskedKey || "");
+    } catch (err) {
+      console.error("Failed to persist LLM key to backend:", err);
+    }
     sessionStorage.setItem("candidate_llm_key", trimmed);
     setLlmApiKey(trimmed);
     setLocalKeyInput("");
@@ -62,13 +71,18 @@ export default function AiInterviewEntry() {
 
   useEffect(() => {
     fetchResume();
-  }, []);
-
-  // Clear the ephemeral key from sessionStorage on unmount (tab close, navigation away)
-  useEffect(() => {
-    return () => {
-      sessionStorage.removeItem("candidate_llm_key");
+    const fetchKeyStatus = async () => {
+      try {
+        const res = await api.get("/api/user/llm-key");
+        if (res.data?.hasKey) {
+          setServerHasKey(true);
+          setServerMaskedKey(res.data.maskedKey || "••••••••••••");
+        }
+      } catch (err) {
+        console.error("Error fetching LLM key status:", err);
+      }
     };
+    fetchKeyStatus();
   }, []);
 
   const handleFileChange = (e) => {
@@ -178,6 +192,24 @@ export default function AiInterviewEntry() {
     } catch (err) {
       console.error("Error checking eligibility:", err);
       setCheckingEligibility(false);
+      const status = err.response?.status;
+      const errorCode = err.response?.data?.errorCode;
+      const serverMsg = err.response?.data?.message;
+      if (
+        status === 429 ||
+        status === 402 ||
+        status === 400 ||
+        errorCode === "LLM_KEY_EXHAUSTED" ||
+        errorCode === "LLM_KEY_INVALID"
+      ) {
+        setError(
+          serverMsg ||
+            (status === 429
+              ? "Your LLM API key quota has been exhausted. Please update your API key."
+              : "Your LLM API key was rejected. Please verify your API key.")
+        );
+        return;
+      }
       await startSessionDirectly(jobTitle);
     }
   };
@@ -500,15 +532,19 @@ export default function AiInterviewEntry() {
                   <div className="flex items-center gap-2 bg-[#f7f9fb] border border-[#e0e3e5] rounded-xl px-3 py-2">
                     <Key className="w-3 h-3 text-[#787680] shrink-0" />
                     <span className="text-[11px] font-mono text-[#47464f] flex-1 truncate">
-                      {showKey ? llmApiKey : llmApiKey.slice(0, 8) + "•".repeat(Math.min(llmApiKey.length - 8, 20))}
+                      {showKey && llmApiKey
+                        ? llmApiKey
+                        : (serverMaskedKey || (llmApiKey ? llmApiKey.slice(0, 8) + "•".repeat(Math.min(llmApiKey.length - 8, 20)) : "••••••••••••"))}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowKey((v) => !v)}
-                      className="text-[#787680] hover:text-[#070235] cursor-pointer shrink-0"
-                    >
-                      {showKey ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                    </button>
+                    {llmApiKey && (
+                      <button
+                        type="button"
+                        onClick={() => setShowKey((v) => !v)}
+                        className="text-[#787680] hover:text-[#070235] cursor-pointer shrink-0"
+                      >
+                        {showKey ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setShowLocalKeyInput((v) => !v)}

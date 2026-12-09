@@ -2,6 +2,7 @@ package LiveInterview.example.LiveInterview.Service;
 
 import LiveInterview.example.LiveInterview.Entity.Resume;
 import LiveInterview.example.LiveInterview.Repository.ResumeRepository;
+import LiveInterview.example.LiveInterview.Repository.UserRepo;
 import lombok.Data;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -35,6 +36,8 @@ public class ResumeService {
     private final WebClient webClient;
     private final String uploadDir;
     private final String internalApiKey;
+    private final UserRepo userRepo;
+    private final LlmKeyEncryptionService llmKeyEncryptionService;
 
     public ResumeService(
             ResumeRepository resumeRepository,
@@ -43,10 +46,25 @@ public class ResumeService {
             @Value("${file.upload-dir:uploads/resumes}") String uploadDir,
             @Value("${internal.service.api-key:}") String internalApiKey
     ) {
+        this(resumeRepository, webClientBuilder, normalizationServiceUrl, uploadDir, internalApiKey, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ResumeService(
+            ResumeRepository resumeRepository,
+            WebClient.Builder webClientBuilder,
+            @Value("${resume.normalization.service.url:http://localhost:8000}") String normalizationServiceUrl,
+            @Value("${file.upload-dir:uploads/resumes}") String uploadDir,
+            @Value("${internal.service.api-key:}") String internalApiKey,
+            UserRepo userRepo,
+            LlmKeyEncryptionService llmKeyEncryptionService
+    ) {
         this.resumeRepository = resumeRepository;
         this.webClient = webClientBuilder.baseUrl(normalizationServiceUrl).build();
         this.uploadDir = uploadDir;
         this.internalApiKey = internalApiKey;
+        this.userRepo = userRepo;
+        this.llmKeyEncryptionService = llmKeyEncryptionService;
     }
 
     public Map<String, Object> uploadResume(MultipartFile file, Long userId) {
@@ -88,6 +106,13 @@ public class ResumeService {
 
                 if (internalApiKey != null && !internalApiKey.isBlank()) {
                     reqSpec.header("X-Internal-Api-Key", internalApiKey);
+                }
+
+                if (userRepo != null && llmKeyEncryptionService != null && userId != null) {
+                    userRepo.findById(userId)
+                            .map(u -> llmKeyEncryptionService.decrypt(u.getEncryptedLlmApiKey()))
+                            .filter(k -> k != null && !k.isBlank())
+                            .ifPresent(k -> reqSpec.header("X-Candidate-Llm-Key", k));
                 }
 
                 NormalizeResponse normalizeResponse = reqSpec

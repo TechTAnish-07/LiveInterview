@@ -11,6 +11,9 @@ import LiveInterview.example.LiveInterview.Repository.InterviewRepository;
 import LiveInterview.example.LiveInterview.Repository.UserRepo;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -254,13 +257,13 @@ public class InterviewService {
         );
     }
     public List<ScheduleResponseDTO> getInterviewByCandidate(String candidateEmail) {
+        return interviewRepository
+                .findScheduleByCandidateEmail(candidateEmail, PageRequest.of(0, 100))
+                .getContent();
+    }
 
-        List<Interview> interviews =
-                interviewRepository.findByCandidate(candidateEmail);
-
-        return interviews.stream()
-                .map(this::mapToDTO)
-                .toList();
+    public Page<ScheduleResponseDTO> getInterviewByCandidate(String candidateEmail, Pageable pageable) {
+        return interviewRepository.findScheduleByCandidateEmail(candidateEmail, pageable);
     }
     public ScheduleResponseDTO mapToDTO(Interview interview) {
         return ScheduleResponseDTO.builder()

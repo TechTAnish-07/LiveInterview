@@ -6,6 +6,9 @@ import LiveInterview.example.LiveInterview.Entity.UserEntity;
 import LiveInterview.example.LiveInterview.Repository.InterviewRepository;
 import LiveInterview.example.LiveInterview.Repository.UserRepo;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -146,6 +149,14 @@ public class InterviewCreationService {
                         interview.getStatus()
                 ))
                 .toList();
+    }
+
+    public List<InterviewScheduleResponse> getInterviews(String hrEmail) {
+        return interviewRepository.findScheduleByHrEmail(hrEmail, PageRequest.of(0, 100)).getContent();
+    }
+
+    public Page<InterviewScheduleResponse> getInterviews(String hrEmail, Pageable pageable) {
+        return interviewRepository.findScheduleByHrEmail(hrEmail, pageable);
     }
 
     @Transactional
