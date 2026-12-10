@@ -20,6 +20,7 @@ LiveInterview connects **HR**, **candidates** and **students** in one platform: 
 - **Ingest** pasted text or uploaded PDF/TXT → chunk → embed → hosted vector DB
 - **Ask** a question → retrieve (MMR) → rerank → LLM answer with inline `[1] [2]` citations and source snippets
 - **Quiz from your notes**: MCQ and short-answer questions generated from the uploaded material, graded against source chunks
+- **Mock interview from your notes**: the AI voice interviewer uses the same retriever to ask questions bounded to the uploaded material (see section 3.7)
 - **Graceful no-answer** handling, plus per-request timing and token/cost estimates
 - `<optional: retrieval debug panel, streaming answers, document management, eval page>`
 
@@ -43,6 +44,7 @@ LiveInterview connects **HR**, **candidates** and **students** in one platform: 
 ### 🤖 AI voice mock interviewer
 - **Full-duplex voice interview** on LiveKit: Silero VAD, Groq Whisper STT, Gemini LLM, Fish Audio TTS
 - **Resume-aware**: PDF resume upload (PDFBox), text normalization, and a **pre-flight relevance check** against the target job title
+- **RAG-grounded questions (bounded interview)**: the interviewer is fed a knowledge base (for example a software-dev question PDF) through retrieval, and asks and grades questions **only from that material**, with source citations in the feedback report `<mark as done only when wired and tested>`
 - **In-interview coding panel**: the AI shows a coding question, reads the candidate's code and run results, and discusses them
 - **Bounded working memory** (sliding window + rolling summary) to keep long interviews within context limits
 - **Moderation**: off-topic or inappropriate answers get warnings, then a policy-based end
@@ -151,6 +153,31 @@ The LLM answers **only** from the numbered chunks and cites them as `[n]`; chunk
 | `POST /api/kb/query` | Ask → answer, citations, timings |
 | `GET /api/kb/docs`, `DELETE /api/kb/docs/{id}` | Manage documents |
 | `POST /api/kb/quiz/generate`, `POST /api/kb/quiz/{id}/submit` | Quiz |
+
+### 3.7 RAG in the AI mock interview (bounded questions)
+
+The voice interviewer reuses the same RAG pipeline, so it asks questions from the uploaded material instead of from the model's general knowledge. `<status: planned / in progress / done>`
+
+```mermaid
+flowchart LR
+    PDF[Question PDF or notes] --> ING[Ingest: chunk + embed]
+    ING --> VDB[(Vector DB)]
+    C[Candidate answer, spoken] --> AG[Voice agent]
+    AG -->|"retrieve_topic_chunks(topic)"| RET[Retriever + reranker]
+    RET --> VDB
+    RET -->|top chunks + page refs| AG
+    AG -->|question or grading, grounded in chunks| C
+    AG --> FB[Feedback report with source citations]
+```
+
+**How it works**
+1. Before the interview, the user picks a knowledge base (for example a software-dev interview question PDF). Its `kb_id` is stored on the interview session and returned with the interview context.
+2. The agent calls a `retrieve_topic_chunks(topic)` function tool, which hits the same retriever and reranker as Ask mode.
+3. **Question generation:** the interviewer builds each question from the retrieved chunks. In **strict mode** it asks only from the material. When the material is exhausted, it says so and wraps up instead of inventing questions.
+4. **Answer evaluation:** after the candidate answers, the agent compares the answer with the source chunk, so grading is based on the reference material and not on model guesswork.
+5. **Feedback:** the final report lists, per question, the source chunk and page the expectation came from.
+
+**Why RAG here:** it keeps questions on-topic and consistent with the user's chosen syllabus, makes grading verifiable, and lets anyone create a custom interview by uploading a different document.
 
 ---
 
