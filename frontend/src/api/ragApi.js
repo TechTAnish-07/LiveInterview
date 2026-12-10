@@ -2,7 +2,11 @@ import axios from "axios";
 
 // Why: Public /kb page talks to FastAPI directly without sending any LLM API keys from the browser;
 // keys stay server-side in InterviewAgent/.env so reviewers can test /kb without credentials.
-const RAG_BASE_URL = import.meta.env.VITE_RAG_API_URL || "http://localhost:8000";
+const RAG_BASE_URL =
+  import.meta.env.VITE_RAG_API_URL ||
+  (window.location.hostname === "localhost"
+    ? "http://localhost:8000"
+    : "https://interview-agent-api-i8wj.onrender.com");
 
 const ragClient = axios.create({
   baseURL: RAG_BASE_URL,
