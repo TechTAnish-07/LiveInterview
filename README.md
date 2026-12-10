@@ -16,7 +16,7 @@ LiveInterview connects **HR**, **candidates** and **students** in one platform: 
 
 ## 1. Feature overview
 
-### 🧠 Mini RAG (assessment module)  `<mark as done only when live>`
+### 🧠 Mini RAG (assessment module) 
 - **Ingest** pasted text or uploaded PDF/TXT → chunk → embed → hosted vector DB
 - **Ask** a question → retrieve (MMR) → rerank → LLM answer with inline `[1] [2]` citations and source snippets
 - **Quiz from your notes**: MCQ and short-answer questions generated from the uploaded material, graded against source chunks
