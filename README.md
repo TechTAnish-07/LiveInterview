@@ -1,173 +1,247 @@
-# 🎙️ LiveInterview
+# 🎙️ LiveInterview: Interview Platform with Mini RAG
 
-> A real-time interview platform that seamlessly connects **HR professionals** and **candidates** — featuring live human-to-human technical interviews with collaborative coding, as well as an **AI-powered Voice Mock Evaluator** with real-time feedback.
+LiveInterview connects **HR**, **candidates** and **students** in one platform: live human interviews with video and a collaborative code editor, an AI voice mock interviewer, DSA practice, and a **Mini RAG module** where users upload notes, ask questions with cited answers, and take auto-generated quizzes.
 
-🌐 **Live Demo:** [live-interview-ten.vercel.app](https://live-interview-ten.vercel.app)
+| | |
+|---|---|
+| **Live app** | https://live-interview-ten.vercel.app (RAG demo: `<https://.../kb>`) |
+| **API docs** | `<https://<rag-service-url>/docs>` |
+| **Repos** | [LiveInterview](https://github.com/TechTAnish-07/LiveInterview) (React + Spring Boot) · [InterviewAgent](https://github.com/TechTAnish-07/InterviewAgent) (FastAPI + voice agent + RAG) |
+| **Resume** | `<resume link>` |
+| **Demo login** | `<email / password>` |
 
----
-
-## 🚀 Features
-
-- 🤖 **1:1 Voice AI Mock Interviewer** — Conduct interactive, full-duplex technical interviews with an AI Voice Agent (powered by LiveKit WebRTC, Groq Whisper STT, Gemini LLM, and Fish Audio TTS).
-- ⚡ **Pre-flight Resume Relevance Screening** — Automated pre-check evaluating candidate resumes against target job titles before launching interviews.
-- 📊 **Feedback & Transcript Persistence** — Automated generation and saving of post-interview evaluation reports.
-- 📹 **Live Video Calls** — Real-time video communication between HR and candidates.
-- 💻 **Collaborative Code Editor** — In-browser coding environment for technical rounds.
-- 🔐 **Authentication & Security** — Secure JWT authentication for candidates and internal microservices.
-- 📅 **Interview Session Management** — Schedule, join, track, and manage interview sessions.
-- 🧑‍💼 **Role-based Access** — Separate dashboards and permissions for HR and candidates.
-- 📱 **Responsive UI** — Clean, modern interface built with React.js and Lucide Icons.
+> Replace every `<...>`. Delete any line that is not true of your final build.
 
 ---
 
-## 🛠️ Tech Stack
+## 1. Feature overview
 
-| Layer          | Technology                                                 |
-|----------------|------------------------------------------------------------|
-| **Frontend**   | React.js, LiveKit Client SDK, Tailwind CSS, Lucide Icons   |
-| **Backend**    | Spring Boot (Java 21), Spring Data JPA, WebClient, JWT     |
-| **AI Agent**   | Python FastAPI, LiveKit Agents SDK, Groq, Gemini, Fish Audio|
-| **Database**   | PostgreSQL / MySQL                                         |
-| **Deployment** | Vercel (Frontend), Self-hosted / Cloud (Backend & Agent)   |
+### 🧠 Mini RAG (assessment module)  `<mark as done only when live>`
+- **Ingest** pasted text or uploaded PDF/TXT → chunk → embed → hosted vector DB
+- **Ask** a question → retrieve (MMR) → rerank → LLM answer with inline `[1] [2]` citations and source snippets
+- **Quiz from your notes**: MCQ and short-answer questions generated from the uploaded material, graded against source chunks
+- **Graceful no-answer** handling, plus per-request timing and token/cost estimates
+- `<optional: retrieval debug panel, streaming answers, document management, eval page>`
+
+### 🤝 Live human interviews (HR ↔ candidate)
+- **HR scheduling**: create an interview, get a shareable meeting link, email invites (Brevo), end the interview
+- **Join by link** with a pre-join screen; candidates see their upcoming and past interviews
+- **Real-time video call**: WebRTC with STOMP/WebSocket signaling and TURN relay support for restrictive networks
+- **Presence tracking** so HR can see who has joined
+- **Auto-expiry**: a scheduler marks stale interviews as expired every minute
+
+### 💻 Collaborative coding round
+- **Monaco editor** with live code sync between HR and candidate over WebSocket
+- **HR pushes questions** to the candidate's screen in real time
+- **Run code** via Judge0 (Java, C++, Python); output is synced to both sides
+- **Interview state recovery** (current question and code) if someone reconnects
+
+### 🛡️ Proctoring signals
+- Detects **tab switches**, **window focus loss** and **fullscreen exit** during the interview
+- Events are streamed to the HR view as security flags, and can be fetched later
+
+### 🤖 AI voice mock interviewer
+- **Full-duplex voice interview** on LiveKit: Silero VAD, Groq Whisper STT, Gemini LLM, Fish Audio TTS
+- **Resume-aware**: PDF resume upload (PDFBox), text normalization, and a **pre-flight relevance check** against the target job title
+- **In-interview coding panel**: the AI shows a coding question, reads the candidate's code and run results, and discusses them
+- **Bounded working memory** (sliding window + rolling summary) to keep long interviews within context limits
+- **Moderation**: off-topic or inappropriate answers get warnings, then a policy-based end
+- **Time limits** with a wrap-up warning, and a turn cap
+- **Auto-generated feedback report** and saved transcript, with an interview history and detail view
+- Per-user LLM key support `<verify before claiming>`
+
+### 📚 Practice and DSA tracker
+- **Practice questions** with code submission and progress tracking
+- **DSA tracker** with a curated question bank (128 questions across topics and difficulty), notes per question, progress overview, filters and a **revision list**
+- **Admin question management** (add, edit, delete)
+
+### 🔐 Auth, roles and admin
+- Registration with **email verification**, login, **JWT + refresh tokens**, logout
+- **Role-based access** (Admin, HR, Candidate) with separate dashboards and protected routes
+- **Admin dashboard**: create users and view platform stats
+- **Service-to-service security**: internal API key between Spring Boot and the Python services, and authenticated WebSocket channels
+
+### ✅ Engineering
+- Spring Boot integration tests (`DsaTrackerTests`) and a pytest suite for the agent (memory, moderation, interruption, time limits, coding tools)
+- Dockerfiles for both services, deployed on free tiers (Vercel, Render)
 
 ---
 
-## 🔄 Project Architecture & Execution Flow
+## 2. Architecture
 
 ```mermaid
-flowchart TD
-    Client[React Frontend Candidate] -->|"1. Candidate Auth & Upload Resume"| ResumeController[ResumeController]
-    ResumeController -->|"Save PDF & Extracted Text"| DB[(PostgreSQL Database)]
-    ResumeController -->|"Normalize Text"| PythonService[Python FastAPI Microservice]
-    
-    Client -->|"2. POST /api/ai-interview/check-eligibility"| AiController[AiInterviewController]
-    AiController -->|"Get Latest Candidate Resume"| DB
-    AiController -->|"POST /resume/check-relevance"| PythonService
-    PythonService -->|"Relevance check: relevant, reason"| AiController
-    AiController -->|"Relevance Result"| Client
-    
-    Client -->|"3. POST /api/ai-interview/start"| AiController
-    AiController -->|"Create & Save AiInterviewSession"| DB
-    AiController -->|"POST /dispatch-agent WebClient"| PythonService
-    PythonService -->|"LiveKit Admin API Dispatch"| LiveKit[LiveKit Server]
-    AiController -->|"Mint Token with RoomConfiguration"| Client
-    
-    Client <-->|"4. WebRTC Voice Room Call"| LiveKit
-    PythonAgent[Python Voice Agent Worker] <-->|"WebRTC Voice Call"| LiveKit
-    
-    PythonAgent -->|"5. GET /api/ai-interview/sessionId/context"| AiController
-    AiController -->|"Candidate Name, Resume, JobTitle"| PythonAgent
-    
-    PythonAgent -->|"6. POST /api/ai-interview/sessionId/feedback"| AiController
-    PythonAgent -->|"7. POST /api/ai-interview/sessionId/end"| AiController
-    AiController -->|"Save Feedback Report & Status"| DB
+flowchart LR
+    U[React Frontend] -->|JWT / REST| S[Spring Boot API]
+    U <-->|STOMP WebSocket| S
+    U <-->|WebRTC| U2[Other participant]
+    U <-->|WebRTC voice| LK[LiveKit]
+
+    S --> DB[(PostgreSQL)]
+    S -->|code run| J[Judge0]
+    S -->|email| B[Brevo]
+    S -->|internal API key| P[FastAPI service]
+
+    P -->|resume normalize + relevance| LLM[Gemini via LiteLLM]
+    P -->|dispatch agent| LK
+    AG[Voice agent worker] <--> LK
+    AG -->|context, feedback| S
+    AG -->|retrieve chunks| P
+
+    subgraph RAG [Mini RAG module]
+      P --> CH[Loader + Chunker]
+      CH --> EM[Embedding model]
+      EM --> VDB[(Hosted vector DB)]
+      VDB --> RR[Reranker]
+      RR --> LLM
+    end
 ```
+
+The browser only talks to Spring Boot. Spring authenticates, owns the data and forwards AI work to the Python service. **All API keys stay server-side.**
 
 ---
 
-## 📁 Spring Boot Backend Structure
+## 3. Mini RAG details
 
-```
-LiveInterview/
-├── frontend/        # React.js web application
-│   ├── src/
-│   │   ├── Components/
-│   │   │   ├── AiInterview/  # AI Voice Interview Entry & WebRTC Room
-│   │   │   └── ...
-│   │   └── Axios.js
-│   └── package.json
-│
-└── backend/         # Spring Boot Backend (Java 21)
-    ├── src/
-    │   └── main/
-    │       ├── java/LiveInterview/example/LiveInterview/
-    │       │   ├── Config/
-    │       │   │   ├── AppConfig.java
-    │       │   │   ├── SecurityConfig.java         # Spring Security, CORS & JWT Auth
-    │       │   │   └── WebSocketConfig.java        # STOMP / WebSocket Config
-    │       │   ├── Controller/
-    │       │   │   ├── AiInterviewController.java  # AI Session Lifecycle, Eligibility, Token Minting & Feedback
-    │       │   │   ├── ResumeController.java       # Resume Upload & Parsing Endpoint
-    │       │   │   ├── AuthController.java         # Candidate & HR Authentication
-    │       │   │   ├── LiveKitWebhookController.java # LiveKit Event Handlers
-    │       │   │   └── RoomController.java         # Human Video Rooms & Code Editor
-    │       │   ├── Entity/
-    │       │   │   ├── AiInterviewSession.java     # Session Entity (jobTitle, status, transcript, feedback)
-    │       │   │   ├── Resume.java                 # Candidate Resume Entity
-    │       │   │   ├── UserEntity.java             # User Account Entity
-    │       │   │   └── Interview.java              # Scheduled Human Interviews
-    │       │   ├── Repository/
-    │       │   │   ├── AiInterviewSessionRepository.java
-    │       │   │   ├── ResumeRepository.java
-    │       │   │   └── UserRepo.java
-    │       │   └── Security/
-    │       │       ├── JwtFilter.java              # JWT Interceptor
-    │       │       └── JwtService.java             # Token Token Generation & Validation
-    │       └── resources/
-    │           └── application.yaml
-    └── pom.xml
-```
+### 3.1 Providers
 
----
+| Concern | Provider / model | Why |
+|---|---|---|
+| Vector DB | `<Supabase pgvector / Qdrant Cloud>` | `<reason>` |
+| Embeddings | `<model>`, dimension `<N>` | `<reason>` |
+| Reranker | `<Cohere / Jina>` | `<reason>` |
+| LLM | `<Gemini via LiteLLM>` | `<reason>` |
 
-## ⚙️ Getting Started
+### 3.2 Vector DB schema and index config
 
-### Prerequisites
+| Setting | Value |
+|---|---|
+| Collection / table | `<kb_chunks>` |
+| Dimension | `<N>` (must match the embedding model) |
+| Metric / index | cosine, `<HNSW>` `<params>` |
+| Point ID | `sha1(doc_id + ":" + chunk_index)` |
+| **Upsert strategy** | Same ID overwrites, so re-uploads never duplicate; deleting a doc removes all its chunk IDs |
+| Metadata per chunk | `doc_id, source, title, section, page, position, text, owner_id` |
 
-- Node.js (v18+)
-- Java 21+
-- Maven
-- PostgreSQL / MySQL database
-- Python 3.10+ (for `InterviewAgent` service)
+### 3.3 Chunking
+
+| Parameter | Value |
+|---|---|
+| Size | `<1000>` tokens (800–1,200) |
+| Overlap | `<12%>` |
+| Split order | headings → paragraphs → sentences |
+| Config | `CHUNK_SIZE`, `CHUNK_OVERLAP` |
+
+### 3.4 Retrieval and reranking
+
+| Stage | Setting |
+|---|---|
+| Vector search | top-k = `<20>` |
+| MMR | lambda = `<0.5>` |
+| Reranker | `<model>`, keep top-n = `<5>` |
+| No-answer threshold | rerank score < `<0.x>` → "not found in your material" |
+
+### 3.5 Answers, citations and quiz
+The LLM answers **only** from the numbered chunks and cites them as `[n]`; chunk text is treated as untrusted data. For quizzes, chunks are sampled across the document, questions come back as strict JSON with a source `chunk_id` and page, and unsupported questions are rejected. Correct answers are not sent to the browser before submission.
+
+### 3.6 RAG API (via Spring Boot)
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/kb/ingest` | Upload or paste text |
+| `POST /api/kb/query` | Ask → answer, citations, timings |
+| `GET /api/kb/docs`, `DELETE /api/kb/docs/{id}` | Manage documents |
+| `POST /api/kb/quiz/generate`, `POST /api/kb/quiz/{id}/submit` | Quiz |
 
 ---
 
-### 🖥️ Frontend Setup
+## 4. Quick start
+
+**Prerequisites:** Node 18+, Java 21, Python 3.10+, PostgreSQL, LiveKit (cloud or local), provider keys from section 3.
 
 ```bash
-cd frontend
-npm install
-npm run dev
+# RAG + agent service (port 8000)
+cd InterviewAgent
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
+python voice-agent/agent.py dev          # voice agent worker (separate terminal)
+
+# Spring Boot backend (port 8080)
+cd LiveInterview/backend && ./mvnw spring-boot:run
+
+# Frontend (port 5173)
+cd LiveInterview/frontend && npm install && npm run dev
 ```
 
----
-
-### 🔧 Backend Setup
-
-1. Configure environment variables in `backend/.env` or system environment:
+**Environment (placeholders only; see `.env.example`):**
 
 ```env
-PORT=8080
-DB_URL=jdbc:postgresql://localhost:5432/liveinterview
-DB_USERNAME=postgres
-DB_PASSWORD=postgres
-JWT_SECRET=your_jwt_secret
-LIVEKIT_API_KEY=devkey
-LIVEKIT_API_SECRET=secret
-LIVEKIT_URL=ws://localhost:7880
-INTERNAL_SERVICE_API_KEY=internal-secret-key
+# Python service
+GEMINI_API_KEY=
+GROQ_API_KEY=
+FISH_API_KEY=
+LIVEKIT_URL=
+LIVEKIT_API_KEY=
+LIVEKIT_API_SECRET=
+EMBEDDING_MODEL=
+VECTOR_DB_URL=
+VECTOR_DB_API_KEY=
+RERANK_API_KEY=
+CHUNK_SIZE=1000
+CHUNK_OVERLAP=120
+SPRING_BASE_URL=http://localhost:8080
+INTERNAL_API_KEY=change-me
+
+# Spring Boot
+DB_URL=
+DB_USERNAME=
+DB_PASSWORD=
+JWT_SECRET=
+LIVEKIT_URL=
+LIVEKIT_API_KEY=
+LIVEKIT_API_SECRET=
 RESUME_NORMALIZATION_SERVICE_URL=http://localhost:8000
+INTERNAL_SERVICE_API_KEY=change-me
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
 ```
-
-2. Run the Spring Boot server:
-
-```bash
-cd backend
-./mvnw spring-boot:run
-```
-
-The API will run at `http://localhost:8080`.
 
 ---
 
-## 📄 License
+## 5. Evaluation (RAG)
 
-This project is open source and available under the [MIT License](LICENSE).
+Gold set: `eval/gold.json` · Run: `python eval/run_eval.py`
+
+| # | Question | Expected source | In top-k? | Cited correctly? |
+|---|---|---|---|---|
+| 1 | `<...>` | `<page/section>` | `<y/n>` | `<y/n>` |
+| 2 | `<...>` | `<...>` | `<y/n>` | `<y/n>` |
+| 3 | `<...>` | `<...>` | `<y/n>` | `<y/n>` |
+| 4 | `<...>` | `<...>` | `<y/n>` | `<y/n>` |
+| 5 | `<...>` | `<...>` | `<y/n>` | `<y/n>` |
+
+**Result:** hit@`<k>` = `<x/5>`, success rate = `<x/5>`. `<2–3 honest sentences.>`
 
 ---
 
-## 👨‍💻 Author
+## 6. Production notes
+- Input validation, file-size limits, clear error responses, structured logs with request IDs
+- Rate limiting on the public demo route
+- Keys only in server env vars; `.env.example` contains placeholders only
 
-**Tanish** — [@TechTAnish-07](https://github.com/TechTAnish-07)
+## 7. Remarks
+- **Limits hit:** `<embedding/rerank quotas, free-host cold starts, LiveKit minutes>`
+- **Trade-offs:** `<chunk size vs. precision, rerank latency vs. quality, ...>`
+- **Known issues:** `<be honest>`
+- **Next steps:** `<hybrid BM25 + vector search, streaming, per-user quotas, bigger eval set>`
 
+## 8. Credits and templates
+- UI screens prototyped with `<Stitch>` and adapted by hand
+- `<libraries, boilerplates, tutorials used>`
 
+## 9. Author
+**Tanish**, [@TechTAnish-07](https://github.com/TechTAnish-07), resume: `<link>`
+
+## License
+MIT
