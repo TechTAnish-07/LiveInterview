@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Upload, FileText, Trash2, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { ingestText, ingestFile, deleteDoc } from "../../api/ragApi";
 
-export default function IngestPanel({ docs, onRefreshDocs }) {
+export default function IngestPanel({ docs, onRefreshDocs, embeddingModel, embeddingApiKey }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
@@ -16,6 +16,11 @@ export default function IngestPanel({ docs, onRefreshDocs }) {
     setError(null);
     setStatusMsg(null);
 
+    if (!embeddingApiKey || !embeddingApiKey.trim()) {
+      setError("Please enter your Embedding API Key above before ingesting.");
+      return;
+    }
+
     if (!file && !text.trim()) {
       setError("Paste some notes or choose a .pdf / .txt / .md file first.");
       return;
@@ -28,6 +33,8 @@ export default function IngestPanel({ docs, onRefreshDocs }) {
         res = await ingestFile({
           file,
           title: title.trim() || undefined,
+          embeddingModel,
+          embeddingApiKey: embeddingApiKey.trim(),
         });
         setFile(null);
       } else {
@@ -37,6 +44,8 @@ export default function IngestPanel({ docs, onRefreshDocs }) {
           doc_id: `${slug}-${Date.now()}`,
           title: cleanTitle,
           text: text.trim(),
+          embeddingModel,
+          embeddingApiKey: embeddingApiKey.trim(),
         });
         setText("");
       }

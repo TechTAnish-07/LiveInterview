@@ -36,7 +36,7 @@ function renderAnswerWithCitations(answer, citations, activeIdx, onSelectCitatio
   });
 }
 
-export default function AnswerPanel() {
+export default function AnswerPanel({ embeddingModel, embeddingApiKey }) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -46,11 +46,19 @@ export default function AnswerPanel() {
   const handleAsk = async (e) => {
     e.preventDefault();
     if (!question.trim()) return;
+    if (!embeddingApiKey || !embeddingApiKey.trim()) {
+      setError("Please enter your Embedding API Key above before querying.");
+      return;
+    }
     setError(null);
     setActiveCitation(null);
     try {
       setLoading(true);
-      const data = await queryKnowledgeBase({ question: question.trim() });
+      const data = await queryKnowledgeBase({
+        question: question.trim(),
+        embeddingModel,
+        embeddingApiKey: embeddingApiKey.trim(),
+      });
       setResult(data);
     } catch (err) {
       setError(err.response?.data?.detail || err.message || "Failed to query knowledge base.");

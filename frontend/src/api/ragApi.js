@@ -13,24 +13,44 @@ const ragClient = axios.create({
   timeout: 30000,
 });
 
-export async function ingestText({ doc_id, title, text, source = "pasted-notes" }) {
-  const res = await ragClient.post("/rag/ingest", { doc_id, title, text, source });
+export async function getEmbeddingModels() {
+  const res = await ragClient.get("/rag/embedding-models");
+  return res.data?.models || [];
+}
+
+export async function ingestText({ doc_id, title, text, source = "pasted-notes", embeddingModel, embeddingApiKey }) {
+  const res = await ragClient.post("/rag/ingest", {
+    doc_id,
+    title,
+    text,
+    source,
+    embeddingModel,
+    embeddingApiKey,
+  });
   return res.data;
 }
 
-export async function ingestFile({ file, doc_id, title }) {
+export async function ingestFile({ file, doc_id, title, embeddingModel, embeddingApiKey }) {
   const form = new FormData();
   form.append("file", file);
   if (doc_id) form.append("doc_id", doc_id);
   if (title) form.append("title", title);
+  if (embeddingModel) form.append("embedding_model", embeddingModel);
+  if (embeddingApiKey) form.append("embedding_api_key", embeddingApiKey);
   const res = await ragClient.post("/rag/ingest-file", form, {
     headers: { "Content-Type": "multipart/form-data" },
   });
   return res.data;
 }
 
-export async function queryKnowledgeBase({ question, top_k = 5, min_score = 0.25 }) {
-  const res = await ragClient.post("/rag/query", { question, top_k, min_score });
+export async function queryKnowledgeBase({ question, top_k = 5, min_score = 0.25, embeddingModel, embeddingApiKey }) {
+  const res = await ragClient.post("/rag/query", {
+    question,
+    top_k,
+    min_score,
+    embeddingModel,
+    embeddingApiKey,
+  });
   return res.data;
 }
 
