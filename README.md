@@ -268,7 +268,7 @@ Gold set: `eval/gold.json` · Run: `python eval/run_eval.py`
 - `<libraries, boilerplates, tutorials used>`
 
 ## 9. Author
-**Tanish**, [@TechTAnish-07](https://github.com/TechTAnish-07), resume: `<link>`
+**Tanish**, [@TechTAnish-07](https://github.com/TechTAnish-07), resume: `https://drive.google.com/file/d/1Ev2IhFrwoESqauLnOGNuCJA0XyZBmfb9/view?usp=drive_link`
 
 ## License
 MIT
